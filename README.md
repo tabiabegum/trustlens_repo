@@ -25,8 +25,8 @@ It is a 4B-parameter model fine-tuned from `Qwen/Qwen3.5-4B` with Adaption's Aut
 | Model (Hugging Face) | [tabiabegum25042000/trustlens-india-4b](https://huggingface.co/tabiabegum25042000/trustlens-india-4b) |
 | Model (Kaggle) | [tabiabegum/trustlens-india](https://www.kaggle.com/models/tabiabegum/trustlens-india) |
 | Training dataset | [tabiabegum25042000/adaption-indian-msg-scam-detection](https://huggingface.co/datasets/tabiabegum25042000/adaption-indian-msg-scam-detection) |
-| Evaluation notebook | `TODO: public Kaggle notebook link` |
-| Code | `TODO: https://github.com/<user>/trustlens` |
+| Evaluation notebooks | [notebooks/](notebooks/) (baseline + merge/test/publish) |
+| Code | [github.com/tabiabegum/trustlens_repo](https://github.com/tabiabegum/trustlens_repo) |
 
 ---
 
