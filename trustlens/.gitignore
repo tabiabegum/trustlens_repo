@@ -1,0 +1,4 @@
+*.tgz
+*.safetensors
+best-checkpoint/
+.env

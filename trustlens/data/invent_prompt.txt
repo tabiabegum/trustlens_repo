@@ -1,0 +1,6 @@
+Generate training examples for a model that analyzes a single message (SMS, WhatsApp, or email) received by a user in India and decides whether it is a scam.
+Input: the raw message text in English (some Hinglish is fine), realistic and varied in length, tone, sender style and formatting. Do not reuse the same template; every message should read differently.
+Output: ONLY valid JSON:
+{"verdict":"scam|legit","category":"fake_job|kyc_bank|courier|digital_arrest|lottery_prize|tax_refund|echallan|electricity_bill|legit","red_flags":[exact short phrases copied from the message],"explanation":"1-2 sentences","advice":["1-3 concrete safety steps"]}
+Mix: 50% scams spread evenly across the 8 scam categories; 50% legitimate messages that look similar to each category (genuine recruiter/HR messages, real bank OTPs and alerts, real courier updates, official police/TRAI notices, genuine cashback/rewards, real income-tax and ITR messages, real traffic challan and parivahan messages, real electricity bill reminders) so the model learns not to over-flag.
+Rules: red_flags must appear verbatim in the message; legit messages have an empty red_flags list and category "legit"; advice never tells the user to click a link or call a number from the message; use realistic Indian banks, apps, amounts in ₹, and names, but no real phone numbers or working URLs.

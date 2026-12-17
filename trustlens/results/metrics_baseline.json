@@ -1,0 +1,20 @@
+{
+  "model": "Qwen/Qwen3.5-4B",
+  "run": "baseline",
+  "test_rows": 463,
+  "accuracy": 0.6976,
+  "scam_precision": 0.6202,
+  "scam_recall": 0.9956,
+  "scam_f1": 0.7643,
+  "false_positive_rate": 0.5915,
+  "verdict_readable_rate": 1.0,
+  "strict_json_valid_rate": 0.514,
+  "category_accuracy_on_caught_scams": 0.8987,
+  "red_flag_grounding_rate": 0.98,
+  "confusion": {
+    "tp": 227,
+    "fn": 1,
+    "fp": 139,
+    "tn": 96
+  }
+}
