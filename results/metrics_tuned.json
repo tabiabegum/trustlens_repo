@@ -1,0 +1,20 @@
+{
+  "model": "/kaggle/working/trustlens-india-4b",
+  "run": "tuned",
+  "test_rows": 463,
+  "accuracy": 0.7149,
+  "scam_precision": 0.6341,
+  "scam_recall": 0.9956,
+  "scam_f1": 0.7747,
+  "false_positive_rate": 0.5574,
+  "verdict_readable_rate": 1.0,
+  "strict_json_valid_rate": 0.6868,
+  "category_accuracy_on_caught_scams": 0.9604,
+  "red_flag_grounding_rate": 0.9963,
+  "confusion": {
+    "tp": 227,
+    "fn": 1,
+    "fp": 131,
+    "tn": 104
+  }
+}

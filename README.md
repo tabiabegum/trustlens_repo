@@ -22,9 +22,9 @@ It is a 4B-parameter model fine-tuned from `Qwen/Qwen3.5-4B` with Adaption's Aut
 
 | | Link |
 |---|---|
-| Model (Hugging Face) | `TODO: https://huggingface.co/<user>/trustlens-india-4b` |
-| Model (Kaggle) | `TODO: https://www.kaggle.com/models/<user>/trustlens-india` |
-| Training dataset | `TODO: Adaption Share link / HF dataset link` |
+| Model (Hugging Face) | [tabiabegum25042000/trustlens-india-4b](https://huggingface.co/tabiabegum25042000/trustlens-india-4b) |
+| Model (Kaggle) | [tabiabegum/trustlens-india](https://www.kaggle.com/models/tabiabegum/trustlens-india) |
+| Training dataset | [tabiabegum25042000/adaption-indian-msg-scam-detection](https://huggingface.co/datasets/tabiabegum25042000/adaption-indian-msg-scam-detection) |
 | Evaluation notebook | `TODO: public Kaggle notebook link` |
 | Code | `TODO: https://github.com/<user>/trustlens` |
 
@@ -68,23 +68,50 @@ General chatbots can recognise a scam if you think to ask, but:
 | Indian scam patterns and look-alike genuine messages | Not specifically trained | Trained on them |
 | Measured accuracy on this task | Not published | Published below, reproducible |
 
+### How TrustLens relates to existing filters
+
+Telecom spam filters already exist. Airtel's network-level system, launched in September 2024, flags suspected spam SMS as "Airtel Warning: SPAM", mainly from sender behaviour (message frequency and patterns) and a blacklist of known bad links ([GSMA case study](https://www.gsma.com/solutions-and-impact/technologies/security/scams/gsma_study/airtel-spam-detection-solution/)). TrustLens is meant to complement such filters:
+
+- **It reads the content, not the sender.** A scam from a fresh number with a new link can pass a sender-reputation filter; TrustLens judges what the message asks the user to do.
+- **It works where telecom filters cannot see.** WhatsApp is end-to-end encrypted, and fraud is moving to such apps; a user can forward a message to TrustLens.
+- **It explains.** Instead of a one-word label, it names the red-flag phrases and gives concrete next steps.
+- **It is open.** Any bank, UPI app, NGO or developer can run it, not only one operator's customers.
+
+**How end users would reach it** (not built yet; see roadmap): a WhatsApp number that people forward suspicious messages to; a phone app reached through the share menu; automatic SMS labels inside an SMS app or operator network; or a check inside a bank or UPI app.
+
 ## 3. Data
 
 ### 3.1 Training data: generated with Adaption
 
-The training set was created with **Adaption's Invent a Dataset** (instruction dataset, text): **2,000 rows** (`TODO: final row count after any filtering`). Each row is a message (input) and the correct JSON verdict (output).
+The training set was created with **Adaption's Invent a Dataset** (instruction dataset, text): **2,000 rows**, each a message (input) and a JSON verdict (output). It is published as [`data/training_data.jsonl`](data/training_data.jsonl) and on [Hugging Face](https://huggingface.co/datasets/tabiabegum25042000/adaption-indian-msg-scam-detection). Adaption rated it **quality score 7.6 (grade B)** with a **diversity score of 0.22**.
 
-Design choices:
+What we asked for:
 
-- **50% scams, 50% genuine messages.** The genuine half deliberately mirrors each scam type: real recruiter and HR messages, real bank OTPs and alerts, real courier updates, official police and TRAI notices, genuine cashback, real income-tax and ITR messages, real traffic-challan and Parivahan messages, and real electricity-bill reminders. This teaches the model to tell a scam from a genuine message that looks like one, which is exactly where the base model fails (section 5).
-- **Scam types match the evaluation set**, so the model is tested on what it was trained for.
-- **Rules:** red flags must be copied word for word from the message; genuine messages have no red flags; advice never tells the user to click a link or call a number from the message; no real phone numbers or working URLs.
+- **50% scams and 50% genuine look-alike messages** (real recruiter and HR messages, bank OTPs and alerts, courier updates, police/TRAI notices, cashback, income-tax messages, traffic-challan and electricity-bill reminders), so the model learns to tell a scam from a genuine message that resembles one;
+- the same **8 scam types** as the evaluation set;
+- red flags copied word for word from the message, no real phone numbers or working URLs, and advice that never tells the user to click a link or call a number from the message.
 
 The full generation prompt is in [`data/invent_prompt.txt`](data/invent_prompt.txt).
 
-**Dataset analysis (Adaption Visualize):** `TODO: add 3–4 screenshots (category mix, message length, language mix) and one sentence on what each shows.`
+### 3.2 What dataset analysis revealed (Adaption Visualize + our own checks)
 
-### 3.2 Evaluation data: real messages, held out
+| Finding | Detail |
+|---|---|
+| **Verdict balance missed the target** | 1,813 scam (90.7%) vs 187 legit (9.3%), not the 50/50 requested ([chart](assets/verdict_share.png)) |
+| **Category imbalance** | kyc_bank 890 · fake_job 256 · tax_refund 233 · lottery_prize 215 · courier 79 · electricity_bill 57 · digital_arrest 25 · echallan 11 ([chart](assets/examples_by_category.png)) |
+| **Red flags are grounded** | 99.3% of 3,144 red-flag phrases appear verbatim in their message |
+| **Format noise** | 39% of answers are wrapped in markdown code fences; about 9% are missing the final `}` |
+| **Label noise** | 39 scam answers have no category; 8 have verdict `scam` with category `legit` |
+| **Advice pattern** | "Verify through official channels" appears in 88–100% of scam answers per type, but "secure or monitor accounts" in only 0–12% ([chart](assets/protective_actions_by_scam_type.png)) |
+| **Length signal** | Scam prompts tend to be longer than genuine ones ([chart](assets/prompt_length_by_verdict.png)), a shortcut the model could learn |
+| **No duplicates** | 0 repeated prompts |
+
+![Share of messages by verdict](assets/verdict_share.png)
+![Examples by category](assets/examples_by_category.png)
+
+**Why this matters.** The base model's main weakness is false alarms on genuine messages (section 5). A training set that is 91% scams gives the model few genuine examples to learn from, so v1 is not expected to fix false alarms fully. Rebalancing to 50/50 is the first item of the next iteration (section 10).
+
+### 3.3 Evaluation data: real messages, held out
 
 The test set is the **463 non-synthetic rows** (`is_synthetic = False`) of the Kaggle dataset **Indian Social Media Fraud & Scam Detection Dataset** by [Nikhil Chauhan02](https://www.kaggle.com/nikhilchauhan02) ([Kaggle](https://www.kaggle.com/datasets/nikhilchauhan02/indian-social-media-fraud-and-scam-detection-dataset)), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The extracted test file is redistributed here under that license, with attribution. Each row is a message documented by a news report, bank advisory, government portal or consumer forum, with its source URL.
 
@@ -99,7 +126,7 @@ The test set is the **463 non-synthetic rows** (`is_synthetic = False`) of the K
 
 - The test set was **never uploaded to Adaption** or used in training.
 - The 2,737 synthetic rows of the same Kaggle dataset were **not used anywhere**: many are templated near-duplicates (over 1,000 share the same opening words) and could paraphrase test messages.
-- The training data was generated from a description only, with no test messages given to the generator.
+- The training data was generated from a description only, with no test messages given to the generator. An 8-word-overlap check found 8 of 2,000 training prompts sharing a phrase with a test message, all common scam boilerplate (e.g. "you must pay a refundable security deposit of"), not copied messages.
 
 ## 4. Training
 
@@ -107,13 +134,41 @@ The test set is the **463 non-synthetic rows** (`is_synthetic = False`) of the K
 |---|---|
 | Base model | `Qwen/Qwen3.5-4B` (Apache-2.0) |
 | Method | Supervised fine-tuning (SFT) with LoRA, via Adaption AutoScientist |
-| Training rows | `TODO` |
-| AutoScientist win rate vs. base | `TODO` (AutoScientist's own held-out judge; reported as a secondary metric) |
+| Training rows | 2,000 (Invent a Dataset), no augmentation |
+| AutoScientist win rate vs. base | **88%** ("Gain: 11.8%" on the dashboard); AutoScientist's own held-out judge, reported as a secondary metric |
+| Training run | 92 steps, 4 epochs; validation loss 0.84 → 0.54, tracking training loss (no sign of overfitting) |
+| Trained model ID (Adaption) | `adaption_qwen3_5_4b_indian_msg_scam_detectio_aa8e7357` |
 | Recipe | Chosen automatically by AutoScientist; full config below |
 
+Recipe used by AutoScientist (it treats this as a starting point and keeps the checkpoint with the best win rate):
+
 ```json
-TODO: paste the AutoScientist config JSON (job_id, hyperparams, lora_r, epochs, learning rate)
+{
+  "model": "Qwen/Qwen3.5-4B",
+  "hyperparams": {
+    "base_model_size": "4B",
+    "n_epochs": 4,
+    "batch_size": "max",
+    "learning_rate": 0.00001,
+    "lora": true,
+    "lora_r": 32,
+    "lora_alpha": 64,
+    "lora_dropout": 0,
+    "lora_trainable_modules": "k_proj,up_proj,o_proj,q_proj,down_proj,v_proj,gate_proj",
+    "lr_scheduler_type": "cosine",
+    "min_lr_ratio": 0.1,
+    "scheduler_num_cycles": 0.5,
+    "warmup_ratio": 0.06,
+    "max_grad_norm": 1,
+    "weight_decay": 0.01,
+    "n_evals": 5,
+    "training_method": "sft",
+    "train_on_inputs": false
+  }
+}
 ```
+
+Data augmentation was switched off on purpose: AutoScientist offered to add 18,000 general personal-finance, technology and other-domain rows, but these do not follow TrustLens's message → JSON format and would have diluted the task and multiplied training time.
 
 The released model is the LoRA adapter merged into the base weights, so it loads like any Hugging Face model.
 
@@ -137,43 +192,53 @@ The base model and the trained model take the **same 463-message test** with the
 
 ### 5.2 Results
 
-| Metric | Base `Qwen3.5-4B` | **TrustLens India** | Change |
+| Metric | Base `Qwen3.5-4B` | **TrustLens India v1** | Change |
 |---|---|---|---|
-| Accuracy | 69.8% | `TODO` | `TODO` |
-| Scam precision | 62.0% | `TODO` | `TODO` |
-| Scam recall | 99.6% | `TODO` | `TODO` |
-| Scam F1 | 0.764 | `TODO` | `TODO` |
-| **False-positive rate** | **59.2%** | `TODO` | `TODO` |
-| Strict JSON valid | 51.4% | `TODO` | `TODO` |
-| Red-flag grounding | 98.0% | `TODO` | `TODO` |
-| Confusion (TP / FN / FP / TN) | 227 / 1 / 139 / 96 | `TODO` | |
+| Accuracy | 69.8% | 71.5% | +1.7 pts |
+| Scam precision | 62.0% | 63.4% | +1.4 pts |
+| Scam recall | 99.6% | 99.6% | 0 |
+| Scam F1 | 0.764 | 0.775 | +0.011 |
+| **False-positive rate** | **59.2%** | **55.7%** | **−3.4 pts** |
+| Strict JSON valid | 51.4% | 68.7% | **+17.3 pts** |
+| Red-flag grounding | 98.0% | 99.6% | +1.6 pts |
+| Confusion (TP / FN / FP / TN) | 227 / 1 / 139 / 96 | 227 / 1 / 131 / 104 | 8 fewer false alarms |
+
+**What changed.** The clearest gain is reliability: answers that are valid JSON exactly as written rose from 51.4% to 68.7%, and red flags became almost perfectly grounded (99.6%). False alarms fell modestly, from 139 to 131 of 235 genuine messages, with the largest gains on genuine job messages (6.7% → 16.7%) and genuine cashback/lottery messages (43.3% → 56.7%). Scam recall stayed at 99.6%.
+
+**Why the gain is modest.** Comparing the two runs message by message, training fixed 12 verdicts and broke 4 (exact McNemar test p = 0.077), so the accuracy gain is suggestive but not statistically significant at the 5% level. It matches the data analysis in section 3.2: the training set held only 187 genuine messages (9.3%), so the model had little evidence of what a genuine look-alike message is. Genuine KYC/bank messages, the type most often confused with the largest scam category (890 training examples), did not improve at all (13.3%). This is the main target of v2.
 
 **What the baseline shows.** The untrained model is paranoid: it catches almost every scam but flags 59% of genuine messages as scams, including 93% of genuine job messages and 87% of genuine KYC/bank messages. A tool like that gets ignored. The training data's look-alike genuine messages target exactly this weakness.
 
 ### 5.3 Accuracy by message type
 
-| Test category | Messages | Base | TrustLens |
+| Test category | Messages | Base | TrustLens v1 |
 |---|---|---|---|
-| Courier_Legitimate | 30 | 56.7% | `TODO` |
-| Courier_Scam | 29 | 96.6% | `TODO` |
-| Digital_Arrest | 28 | 100.0% | `TODO` |
-| Digital_Arrest_Legitimate | 30 | 53.3% | `TODO` |
-| Echallan_Legitimate | 30 | 60.0% | `TODO` |
-| Echallan_Scam | 29 | 100.0% | `TODO` |
-| Electricity_Legitimate | 25 | 76.0% | `TODO` |
-| Electricity_Scam | 30 | 100.0% | `TODO` |
-| Job_Legitimate | 30 | 6.7% | `TODO` |
-| Job_Scam | 29 | 100.0% | `TODO` |
-| KYC_Legitimate | 30 | 13.3% | `TODO` |
-| KYC_Suspension | 28 | 100.0% | `TODO` |
-| Lottery_Legitimate | 30 | 43.3% | `TODO` |
-| Lottery_Scam | 29 | 100.0% | `TODO` |
-| Tax_Legitimate | 30 | 23.3% | `TODO` |
-| Tax_Refund_Scam | 26 | 100.0% | `TODO` |
+| Courier_Legitimate | 30 | 56.7% | 53.3% |
+| Courier_Scam | 29 | 96.6% | 96.6% |
+| Digital_Arrest | 28 | 100.0% | 100.0% |
+| Digital_Arrest_Legitimate | 30 | 53.3% | 53.3% |
+| Echallan_Legitimate | 30 | 60.0% | 63.3% |
+| Echallan_Scam | 29 | 100.0% | 100.0% |
+| Electricity_Legitimate | 25 | 76.0% | 80.0% |
+| Electricity_Scam | 30 | 100.0% | 100.0% |
+| Job_Legitimate | 30 | 6.7% | 16.7% |
+| Job_Scam | 29 | 100.0% | 100.0% |
+| KYC_Legitimate | 30 | 13.3% | 13.3% |
+| KYC_Suspension | 28 | 100.0% | 100.0% |
+| Lottery_Legitimate | 30 | 43.3% | 56.7% |
+| Lottery_Scam | 29 | 100.0% | 100.0% |
+| Tax_Legitimate | 30 | 23.3% | 23.3% |
+| Tax_Refund_Scam | 26 | 100.0% | 100.0% |
 
 ### 5.4 Error analysis
 
-`TODO: 3–5 example messages the trained model still gets wrong, and what they have in common.`
+The remaining errors are almost all false alarms on genuine messages, concentrated in the types whose scam twin dominates the training data: genuine KYC/bank messages (13.3% correct), job messages (16.7%) and income-tax messages (23.3%). Genuine messages that mention an account, a deadline or a refund are treated as scams, which suggests the model learned topic words ("KYC", "refund", "job offer") as scam signals rather than the actual tricks (a fee, a strange link, pressure to act). Examples of genuine messages v1 still flags as scams:
+
+- *"Your Axis Bank A/c XX4455 has been credited with Rs 45,000.00 on 28-02-26 by NEFT/Salary. Available balance: Rs 62,300."*
+- *"UPI payment of Rs 40.00 to Chai Point is successful from your Canara Bank A/c XX675. Ref: 1234567890. Call 18004250018 for unauthorized txn."*
+- *"Dear Candidate, your assessment for the 'LTIMindtree Graduate Program' is live. Access Key: LTI9988. Duration: 90 mins."*
+
+None of these asks for money, a password or a click, yet each mentions an account, an amount or a job, the topics that dominate the scam side of the training data. Per-message predictions for both runs are in [`results/`](results/). The trained model never wrapped its answers in code fences, despite 39% of training answers having them.
 
 ## 6. How to use
 
@@ -181,7 +246,7 @@ The base model and the trained model take the **same 463-message test** with the
 import json, torch
 from transformers import AutoTokenizer, AutoModelForImageTextToText
 
-MODEL = "TODO/<user>/trustlens-india-4b"
+MODEL = "tabiabegum25042000/trustlens-india-4b"
 tok = AutoTokenizer.from_pretrained(MODEL)
 model = AutoModelForImageTextToText.from_pretrained(MODEL, dtype=torch.float16, device_map="auto")
 
@@ -203,7 +268,7 @@ print(tok.decode(out[0, inputs["input_ids"].shape[1]:], skip_special_tokens=True
 1. Open [`notebooks/trustlens_eval.ipynb`](notebooks/trustlens_eval.ipynb) on Kaggle (GPU T4, Internet on).
 2. Add `data/trustlens_test_set.csv` as an input.
 3. Baseline: `MODEL_ID = "Qwen/Qwen3.5-4B"`, `RUN_NAME = "baseline"`, then Run All.
-4. Trained model: `MODEL_ID = "<user>/trustlens-india-4b"`, `RUN_NAME = "tuned"`, then Run All.
+4. Trained model: run [`notebooks/trustlens_merge_test_publish.ipynb`](notebooks/trustlens_merge_test_publish.ipynb) with the Adaption checkpoint attached, or set `MODEL_ID = "tabiabegum25042000/trustlens-india-4b"` in the evaluation notebook, `RUN_NAME = "tuned"`, then Run All.
 5. Each run writes `metrics_<run>.json` and `predictions_<run>.csv`; ours are in [`results/`](results/).
 
 ## 8. Real-world applications
@@ -223,7 +288,9 @@ print(tok.decode(out[0, inputs["input_ids"].shape[1]:], skip_special_tokens=True
 
 ## 10. Roadmap
 
-Android floating assistant · iOS share extension · browser extension · Hindi, Telugu and other Indian languages · more scam types (investment, loan apps, romance) · phishing-URL and QR checks · fake-news and manipulated-image detection.
+**Next model version (v2):** rebalance the training data to 50% genuine look-alike messages, top up the rare scam types (e-challan, digital arrest, electricity), strip code fences and fix missing brackets before training, then retrain and compare against v1 on the same test set.
+
+**Products:** Android floating assistant · iOS share extension · browser extension · Hindi, Telugu and other Indian languages · more scam types (investment, loan apps, romance) · phishing-URL and QR checks · fake-news and manipulated-image detection.
 
 ## 11. Acknowledgements
 
